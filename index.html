@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Считает дни в странах и зонах: визы, гражданство, сроки документов.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Resident">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Residency Timer</title>
+<style>
+:root{--ink:#1d2333;--muted:#7a8094;--line:#eceef3;--bg:#f4f5f9;--accent:#4a6bd6;--soft:#f2f3f7}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+#app{max-width:440px;margin:0 auto;min-height:100vh;min-height:100dvh;background:#fff;display:flex;flex-direction:column;position:relative;overflow:hidden}
+@media(min-width:520px){#app{margin:24px auto;min-height:calc(100vh - 48px);border-radius:28px;box-shadow:0 10px 40px rgba(20,30,60,.08)}}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 10px 0}
+.installbox{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:13.5px}
+.installbox ol{margin:6px 0 0;padding-left:20px}
+.iconbtn{width:42px;height:42px;border:0;background:none;border-radius:12px;display:grid;place-items:center;cursor:pointer;flex:none}
+.iconbtn:hover{background:var(--soft)}
+.iconbtn.sm{width:34px;height:34px}
+.dots{display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:center}
+.dot{width:9px;height:9px;border-radius:5px;border:0;padding:0;cursor:pointer;opacity:.35;transition:width .25s,opacity .25s}
+.dot.on{width:24px;opacity:1}
+.dot.add{width:18px;height:18px;border-radius:50%;background:var(--soft);opacity:1;font-size:14px;line-height:18px;color:var(--muted)}
+.stage{position:relative;padding:6px 22px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.dialwrap{transition:transform .25s}
+.slide-l .dialwrap{animation:inL .32s ease-out}
+.slide-r .dialwrap{animation:inR .32s ease-out}
+@keyframes inL{from{transform:translateX(60px);opacity:0}}
+@keyframes inR{from{transform:translateX(-60px);opacity:0}}
+.dial{width:100%;aspect-ratio:1;display:block}
+.arc{animation:draw .9s cubic-bezier(.2,.7,.2,1)}
+@keyframes draw{from{stroke-dashoffset:var(--C)}}
+.corner{position:absolute;left:20px;top:2px;font-weight:800;font-size:26px;letter-spacing:.5px}
+.alarm{position:absolute;right:22px;top:6px}
+.tname{text-align:center;font-weight:650;font-size:18px;margin-top:4px;padding:0 20px}
+.trule{text-align:center;color:var(--muted);font-size:13.5px;padding:0 20px}
+.forecast{margin:12px 18px 0;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--c) 9%,#fff);color:color-mix(in srgb,var(--c) 70%,#000);font-size:14px;text-align:center}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 18px 0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 7px;border-radius:999px;background:var(--soft);font-size:13px;border:0}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip.x{cursor:pointer}
+.chip.x:after{content:"×";margin-left:2px;color:var(--muted)}
+.empty{text-align:center;padding:40px 30px;color:var(--muted)}
+.empty .ph{width:78%;aspect-ratio:1;margin:0 auto 18px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:15px}
+.timeline{margin-top:auto;padding:14px 0 2px}
+.tlhead{display:flex;justify-content:flex-end;gap:2px;padding:0 8px}
+.tlwrap{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;height:124px}
+.tlwrap:active{cursor:grabbing}
+.tlwrap svg{display:block}
+.tll{font-size:11px;fill:var(--ink)}
+.tlt{font-size:10.5px;fill:var(--muted)}
+.tly{font-size:11px;font-weight:700;fill:var(--ink)}
+nav.bottom{display:flex;justify-content:space-around;padding:4px 8px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+nav.bottom button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:10.5px;color:var(--muted);padding:6px 10px;border-radius:12px;cursor:pointer}
+nav.bottom button svg{color:var(--ink)}
+nav.bottom button:hover{background:var(--soft)}
+/* sheets */
+.ov{position:fixed;inset:0;background:rgba(15,20,35,.38);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:fade .2s}
+.sheet{background:#fff;width:100%;max-width:440px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:6px 18px calc(22px + env(safe-area-inset-bottom));animation:up .25s ease-out}
+@media(min-width:520px){.ov{align-items:center}.sheet{border-radius:22px;max-height:88vh}}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.sheet h2{font-size:19px;margin:8px 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sheet h3{font-size:15px;margin:18px 0 6px}
+.sheet p{margin:6px 0}
+.hint{font-size:13px;color:var(--muted)}
+.field{display:block;margin:0 0 12px}
+.field>span{display:block;font-size:12.5px;color:var(--muted);margin:0 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid #dfe2ea;border-radius:12px;background:#fff;color:inherit;min-height:44px}
+textarea{min-height:64px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--accent) 40%,transparent);border-color:var(--accent)}
+input[type=checkbox]{width:auto;min-height:0}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+.row .narrow{flex:0 0 110px}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;margin:-4px 0 12px;cursor:pointer}
+.btn{font-weight:600;border:0;border-radius:12px;padding:11px 16px;cursor:pointer;background:var(--accent);color:#fff;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn.danger{background:#fdecef;color:#b3203f}
+.btn.block{width:100%}
+.actions{display:flex;gap:10px;margin-top:16px}
+.actions .btn{flex:1}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;padding:8px 6px;border-radius:10px;cursor:pointer;font-size:14px}
+.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.1);font-weight:600}
+.kind{display:none}
+.err{color:#b3203f;font-size:13px;min-height:18px}
+.list{display:flex;flex-direction:column}
+.yr{font-size:12px;font-weight:700;color:var(--muted);margin:14px 0 4px;letter-spacing:.5px}
+.item{display:flex;gap:12px;align-items:flex-start;text-align:left;border:0;background:none;padding:10px 6px;border-radius:12px;cursor:pointer;width:100%}
+.item:hover{background:var(--soft)}
+.item>i{width:12px;height:12px;border-radius:50%;margin-top:5px;flex:none}
+.item .t{flex:1;min-width:0}
+.item .t small{display:block;color:var(--muted);font-size:13px}
+.item .t em{display:block;font-style:normal;font-size:13px;color:var(--ink);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .r{font-size:13px;color:var(--muted);white-space:nowrap}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:8px;background:var(--soft);color:var(--muted);margin-left:4px;vertical-align:1px}
+.homebox{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.linkbtn{border:0;background:none;color:var(--accent);font-weight:600;cursor:pointer;padding:4px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal .wd{font-size:11px;color:var(--muted);text-align:center;padding:2px 0}
+.cd{border:0;background:#fafbfc;border-radius:8px;min-height:50px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.cd:hover{background:var(--soft)}
+.cd>span{font-size:12px}
+.cd.today{outline:2px solid var(--ink)}
+.cd b{font-size:9.5px;font-weight:700;color:#fff;border-radius:4px;padding:0 3px;line-height:14px}
+.calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:600}
+.tmrow{display:flex;align-items:center;gap:6px}
+.tmrow .item{flex:1}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:14px}
+.sw{width:22px;height:22px;border-radius:50%}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:99;animation:fade .2s}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<datalist id="countries"></datalist>
+<script>
+'use strict';
+/* ---------- dates ---------- */
+const DAY=86400000;
+const pad=n=>String(n).padStart(2,'0');
+const dim=(y,m)=>new Date(Date.UTC(y,m+1,0)).getUTCDate();
+const dayOf=(y,m,d)=>Math.floor(Date.UTC(y,m,d)/DAY);
+const toDay=s=>{const[y,m,d]=s.split('-').map(Number);return dayOf(y,m-1,d)};
+const fromDay=n=>{const d=new Date(n*DAY);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`};
+const todayDay=()=>{const d=new Date();return dayOf(d.getFullYear(),d.getMonth(),d.getDate())};
+const ymd=n=>{const d=new Date(n*DAY);return[d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()]};
+function addMonths(day,n){let[y,m,d]=ymd(day);m+=n;y+=Math.floor(m/12);m=((m%12)+12)%12;return dayOf(y,m,Math.min(d,dim(y,m)))}
+const clean=s=>s.replace(/\s+г\.$/,'').replace(/\./g,'');
+const MSHORT=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+const fmt=n=>clean(new Date(n*DAY).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}));
+const fmtS=n=>ymd(n)[0]===ymd(todayDay())[0]?clean(new Date(n*DAY).toLocaleDateString('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'})):fmt(n);
+const monthName=(y,m,o)=>clean(new Date(Date.UTC(y,m,1)).toLocaleDateString('ru-RU',Object.assign({timeZone:'UTC'},o)));
+
+/* ---------- words ---------- */
+function plural(n,f){n=Math.abs(n)%100;const a=n%10;if(n>10&&n<20)return f[2];if(a>1&&a<5)return f[1];if(a===1)return f[0];return f[2]}
+const DAYS=['день','дня','дней'];
+const dd=n=>`${n} ${plural(n,DAYS)}`;
+const UNITF={d:DAYS,m:['месяц','месяца','месяцев'],y:['год','года','лет']};
+function approx(n){if(n<32)return'';const y=Math.floor(n/365),r=n%365,m=Math.floor(r/30),d=r%30;return'≈ '+[y&&`${y} ${plural(y,UNITF.y)}`,m&&`${m} мес`,d&&`${d} дн`].filter(Boolean).join(' ')}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- countries ---------- */
+const CODES='AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MO MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PK PL PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS XK YE ZA ZM ZW'.split(' ');
+const SCHENGEN='AT BE BG HR CZ DK EE FI FR DE GR HU IS IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE CH'.split(' ');
+let DN;try{DN=new Intl.DisplayNames(['ru'],{type:'region'})}catch(e){}
+const cname=c=>{try{return DN?DN.of(c):c}catch(e){return c}};
+const cval=c=>c?`${cname(c)} (${c})`:'';
+function parseCountry(v){v=(v||'').trim();if(!v)return null;let m=v.match(/\(([A-Za-z]{2})\)\s*$/)||v.match(/^([A-Za-z]{2})$/);if(m){const c=m[1].toUpperCase();return CODES.includes(c)?c:null}
+  const low=v.toLowerCase();return CODES.find(c=>cname(c).toLowerCase()===low)||CODES.find(c=>cname(c).toLowerCase().startsWith(low))||null}
+const PALETTE=['#6f63d6','#3aa365','#b5c43f','#e0893a','#3a9ad6','#d6577a','#9a5cc4','#2fb0a0','#c99d22','#5b7fd6','#b5703c','#47b04f'];
+function ccolor(c){let h=7;for(const ch of c||'')h=(h*31+ch.charCodeAt(0))>>>0;return PALETTE[h%PALETTE.length]}
+function mix(hex,w,t){const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const a=p(hex),b=p(w);return'#'+a.map((v,i)=>pad(Math.round(v+(b[i]-v)*t).toString(16))).join('')}
+
+/* ---------- state ---------- */
+const KEY='residency-timer-v1';
+let S=null,cur=0,EVS=[],DM=null,SH=null,CAL=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!save.warned){save.warned=1;setTimeout(()=>toast('Браузер не даёт сохранять данные — откройте файл по-другому'),300)}}}
+const emptyState=()=>({v:1,home:null,trips:[],timers:[]});
+
+const PRESETS={
+  schengen:{t:'Шенген: 90 дней из 180',v:{name:'Шенген',label:'EU',kind:'max',countries:SCHENGEN,outside:false,target:90,targetUnit:'d',period:180,periodUnit:'d',fromDate:'',alertDays:10}},
+  ca_cit:{t:'Канада: гражданство (1095 дней за 5 лет)',v:{name:'Канада — гражданство',label:'CA',kind:'min',countries:['CA'],outside:false,target:1095,targetUnit:'d',period:5,periodUnit:'y',fromDate:'',alertDays:0}},
+  ca_pr:{t:'Канада: статус PR (730 дней за 5 лет)',v:{name:'Канада — статус PR',label:'PR',kind:'min',countries:['CA'],outside:false,target:730,targetUnit:'d',period:5,periodUnit:'y',fromDate:'',alertDays:0}},
+  tax:{t:'Налоговое резидентство (183 дня за 365)',v:{name:'Налоговое резидентство',label:'TAX',kind:'max',countries:[],outside:false,target:183,targetUnit:'d',period:365,periodUnit:'d',fromDate:'',alertDays:20}},
+  doc:{t:'Документ со сроком (паспорт, виза…)',v:{name:'Паспорт',label:'ПАС',kind:'doc',issued:'',expiry:'',remindDays:180}},
+  custom:{t:'Свой таймер',v:{name:'',label:'',kind:'max',countries:[],outside:false,target:90,targetUnit:'d',period:180,periodUnit:'d',fromDate:'',alertDays:14}}
+};
+
+function demoState(){
+  const t=todayDay(),o=n=>fromDay(t+n);
+  const tr=(country,place,a,b,note='')=>({id:uid(),country,place,arrive:o(a),depart:b==null?'':o(b),note});
+  return{v:1,home:{country:'CA',since:o(-1040)},
+    trips:[tr('FR','Париж',-520,-501,'Отпуск'),tr('US','Нью-Йорк',-351,-336,'Новый год'),tr('EE','Таллин',-300,-277,'Рейс AY1021, штамп на стр. 14'),
+      tr('US','Чикаго',-177,-161,'Конференция'),tr('PT','Лиссабон',-96,-47,'Работа удалённо'),tr('ES','Барселона',-47,-34),tr('DE','Берлин',40,56,'Запланировано')],
+    timers:[Object.assign({id:uid()},structuredClone(PRESETS.ca_cit.v)),Object.assign({id:uid()},structuredClone(PRESETS.schengen.v)),
+      {id:uid(),name:'Виза США B1/B2',label:'US',kind:'doc',issued:o(-1200),expiry:o(900),remindDays:120},
+      {id:uid(),name:'Паспорт РФ',label:'ПАС',kind:'doc',issued:o(-3527),expiry:o(126),remindDays:180}]};
+}
+
+/* ---------- day map ---------- */
+function buildDM(){
+  const t=todayDay();let lo=t-4000,hi=t+1500;
+  for(const tr of S.trips){lo=Math.min(lo,toDay(tr.arrive)-5);if(tr.depart)hi=Math.max(hi,toDay(tr.depart)+30)}
+  if(S.home&&S.home.since)lo=Math.min(lo,toDay(S.home.since)-5);
+  const len=hi-lo+1,codes=new Array(len).fill(null),trip=new Array(len).fill(null),home=new Uint8Array(len);
+  const trips=[...S.trips].sort((a,b)=>a.arrive.localeCompare(b.arrive));
+  for(const tr of trips){const a=toDay(tr.arrive),b=tr.depart?toDay(tr.depart):Math.max(a,t);
+    for(let d=a;d<=b;d++){const i=d-lo;if(i<0||i>=len)continue;const c=codes[i]||(codes[i]=[]);if(!c.includes(tr.country))c.push(tr.country);trip[i]=tr.id}}
+  const h=S.home&&S.home.country&&S.home.since?S.home.country:null;
+  if(h){for(let d=Math.max(toDay(S.home.since),lo);d<=t;d++){const i=d-lo;if(!codes[i]){codes[i]=[h];home[i]=1}}
+    // день отъезда и день возвращения тоже засчитываются как день в стране проживания
+    for(let i=1;i<len-1;i++)if(home[i])for(const j of[i-1,i+1])if(codes[j]&&!home[j]&&!codes[j].includes(h))codes[j].unshift(h)}
+  DM={base:lo,len,codes,trip,home,today:t,byId:Object.fromEntries(S.trips.map(x=>[x.id,x]))};
+}
+
+/* ---------- timers ---------- */
+const COL={max:{ok:'#4a6bd6',warn:'#b3203f',over:'#6d0e24'},min:{prog:'#23897f',done:'#2f9a58'},doc:{ok:'#7656cf',warn:'#b3203f',over:'#6d0e24'}};
+const targetDays=tm=>Math.round(tm.target*(tm.targetUnit==='y'?365:tm.targetUnit==='m'?30:1));
+function periodStart(end,n,u){return u==='y'?addMonths(end,-12*n)+1:u==='m'?addMonths(end,-n)+1:end-n+1}
+const periodText=tm=>`${tm.period} ${plural(tm.period,UNITF[tm.periodUnit])}`;
+function ruleText(tm){
+  if(tm.kind==='doc')return tm.expiry?`Действует до ${fmt(toDay(tm.expiry))}`:'Срок не указан';
+  const tgt=`${tm.target} ${plural(tm.target,UNITF[tm.targetUnit])}`;
+  let s=(tm.kind==='max'?'Не больше ':'Не меньше ')+tgt+(tm.fromDate?` за ${periodText(tm)} до ${fmt(toDay(tm.fromDate))}`:` за последние ${periodText(tm)}`);
+  if(tm.outside)s='Вне '+zoneName(tm,'gen')+': '+s.toLowerCase();
+  return s;
+}
+function zoneName(tm,c){const cs=tm.countries||[];if(SCHENGEN.every(x=>cs.includes(x)))return c==='gen'?'Шенгенской зоны':'Шенгенской зоне';if(cs.length===1)return c==='gen'?'страны ('+cname(cs[0])+')':cname(cs[0]);return c==='gen'?'выбранных стран':'выбранных странах'}
+
+function evalTimer(tm){
+  const t=DM.today;
+  if(tm.kind==='doc'){
+    const e={kind:'doc'};
+    if(!tm.expiry)return Object.assign(e,{status:'ok',color:COL.doc.ok,fill:0,num:'—',top:'нет даты',unit:'',sub:'',forecast:'Укажите срок действия',short:'—'});
+    const exp=toDay(tm.expiry),left=exp-t,rem=+tm.remindDays||0;
+    e.status=left<0?'over':left<=rem?'warn':'ok';e.color=COL.doc[e.status];
+    const iss=tm.issued?toDay(tm.issued):null;
+    // кольцо «пустеет» в течение периода напоминания; без напоминания — по доле оставшегося срока
+    e.fill=left<0?0:rem?clamp(left/rem,0,1):iss&&exp>iss?clamp(left/(exp-iss),0,1):1;
+    e.num=Math.abs(left);e.top=left>=0?'до '+fmtS(exp):'истёк';
+    e.unit=plural(left,DAYS)+(left>=0?' осталось':' назад');e.sub=approx(Math.abs(left));e.tick=null;
+    e.forecast=left<0?`Документ истёк ${fmt(exp)}`:left<=rem?`Пора заняться продлением — осталось ${dd(left)}`:rem?`Напоминание включится ${fmt(exp-rem)}`:'';
+    e.short=left<0?'истёк':dd(left);e.exp=exp;return e;
+  }
+  const end=tm.fromDate?toDay(tm.fromDate):t,start=periodStart(end,tm.period,tm.periodUnit),L=end-start+1;
+  const set=new Set(tm.countries||[]),m=new Uint8Array(DM.len),P=new Int32Array(DM.len+1);
+  for(let i=0;i<DM.len;i++){const c=DM.codes[i];if(c){const ins=c.some(x=>set.has(x));m[i]=tm.outside?(ins?0:1):(ins?1:0)}P[i+1]=P[i]+m[i]}
+  const base=DM.base,maxD=base+DM.len-1;
+  const sum=(a,b)=>{a=Math.max(a,base);b=Math.min(b,maxD);return b<a?0:P[b-base+1]-P[a-base]};
+  const count=sum(start,end),target=targetDays(tm),remaining=target-count;
+  const bd={};for(let d=Math.max(start,base);d<=Math.min(end,maxD);d++){const i=d-base;if(!m[i])continue;for(const c of DM.codes[i])if(tm.outside?!set.has(c):set.has(c))bd[c]=(bd[c]||0)+1}
+  const e={kind:tm.kind,count,target,remaining,win:[start,end],bd,num:count,unit:plural(count,DAYS),sub:approx(count),tick:target,fill:target?Math.min(count/target,1):0,over:target&&count>target?Math.min((count-target)/target,1):0};
+  if(tm.kind==='max'){e.status=remaining<0?'over':remaining<=(+tm.alertDays||0)?'warn':'ok';e.top=remaining>=0?`осталось ${remaining}`:`превышено на ${-remaining}`}
+  else{e.status=remaining<=0?'done':'prog';e.top=remaining>0?`ещё ${remaining}`:'цель ✓';e.over=0}
+  e.color=COL[tm.kind][e.status];e.short=`${count} из ${target}`;
+  e.forecast=tm.fromDate?(tm.kind==='max'?(remaining>=0?`На ${fmt(end)} лимит не превышен, запас ${dd(remaining)}`:`На ${fmt(end)} лимит превышен на ${dd(-remaining)}`):(remaining>0?`На ${fmt(end)} не хватало ${dd(remaining)}`:`На ${fmt(end)} условие выполнено ✓`)):forecast(tm,m,P,L,target,count);
+  return e;
+}
+function forecast(tm,m,P,L,target,count){
+  const t=DM.today,base=DM.base,maxD=base+DM.len-1;
+  const past=(a,b)=>{a=Math.max(a,base);b=Math.min(b,maxD,t-1);return b<a?0:P[b-base+1]-P[a-base]};
+  const H=Math.min(4000,Math.max(400,L*3)),F=new Int32Array(H+2);
+  for(let k=0;k<=H;k++){const i=t+k-base;let v=1;if(tm.kind==='min'&&i>=0&&i<DM.len&&DM.codes[i])v=m[i];F[k+1]=F[k]+v}
+  const fs=(a,b)=>b<a?0:F[b-t+1]-F[a-t];
+  const c=tt=>{const ws=tt-L+1;return past(ws,t-1)+fs(Math.max(ws,t),tt)};
+  const inNow=m[t-base]===1,out=tm.outside;
+  if(tm.kind==='max'){
+    if(count>target)return`Лимит превышен на <b>${dd(count-target)}</b>`;
+    let k=0;for(;k<=H;k++)if(c(t+k)>target)break;
+    if(k>H)return'В обозримом будущем лимит не грозит';
+    if(k===0){for(let j=1;j<=H;j++)if(past(t+j-L+1,t-1)+1<=target)return`Лимит исчерпан. Ближайший ${out?'отъезд':'въезд'} — <b>${fmt(t+j)}</b>`;return'Лимит исчерпан'}
+    const last=t+k-1;
+    if(inNow)return k===1?'Сегодня — последний допустимый день':`Можно ${out?'отсутствовать':'оставаться'} до <b>${fmt(last)}</b> включительно — ещё ${dd(k-1)} после сегодняшнего`;
+    return`Если ${out?'уехать':'въехать'} сегодня — можно ${out?'отсутствовать':'пробыть'} <b>${dd(k)}</b>, до ${fmt(last)}`;
+  }
+  if(count>=target)return`Цель достигнута ✓ Запас — ${dd(count-target)}`;
+  for(let k=0;k<=H;k++)if(c(t+k)>=target)return`Цель будет достигнута <b>${fmt(t+k)}</b> (через ${dd(k)}), если ${out?'не возвращаться':'оставаться в стране'}${tm.kind==='min'?' — с учётом запланированных поездок':''}`;
+  return'В этом периоде цель не достигается — проверьте настройки';
+}
+
+/* ---------- icons ---------- */
+const sv=(p,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I={
+  menu:sv('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  gear:sv('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  info:sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  list:sv('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'),
+  pen:sv('<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>'),
+  plus:sv('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
+  x:sv('<path d="M6 6l12 12M18 6L6 18"/>',20),
+  warn:sv('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',26),
+  zin:sv('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/>',19),
+  zout:sv('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/>',19),
+  now:sv('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',19),
+  up:sv('<path d="M6 15l6-6 6 6"/>',18),down:sv('<path d="M6 9l6 6 6-6"/>',18),
+  left:sv('<path d="M15 6l-6 6 6 6"/>',20),right:sv('<path d="M9 6l6 6-6 6"/>',20)
+};
+
+/* ---------- dial ---------- */
+function dialSVG(e){
+  const c=e.color,R=100,C=2*Math.PI*R,alarm=e.status==='warn'||e.status==='over';
+  const big=String(e.num).length>=4?54:66;
+  let s=`<svg class="dial" viewBox="0 0 300 300" role="img" aria-label="${esc(e.top+', '+e.num+' '+e.unit)}">
+  <defs><radialGradient id="dg" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="${mix(c,'#ffffff',.22)}"/><stop offset="1" stop-color="${c}"/></radialGradient></defs>
+  <circle cx="150" cy="150" r="148" fill="${c}" opacity="${alarm?.3:.15}"/>
+  <circle cx="150" cy="150" r="134" fill="url(#dg)"/>
+  <circle cx="150" cy="150" r="${R}" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="20"/>`;
+  if(e.fill>0.002)s+=`<circle class="arc" style="--C:${C}" cx="150" cy="150" r="${R}" fill="none" stroke="#fff" stroke-opacity=".93" stroke-width="20" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-e.fill)}" transform="rotate(-90 150 150)"/>`;
+  if(e.over>0)s+=`<circle class="arc" style="--C:${C}" cx="150" cy="150" r="${R}" fill="none" stroke="#ffcf5c" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-e.over)}" transform="rotate(-90 150 150)"/>`;
+  if(e.tick!=null)s+=`<line x1="150" y1="${150-R-17}" x2="150" y2="${150-R+17}" stroke="#fff" stroke-width="5" stroke-linecap="round"/><text x="160" y="${150-R+30}" fill="#fff" font-size="13" font-weight="600" opacity=".9">${e.tick}</text>`;
+  s+=`<text x="150" y="104" text-anchor="middle" fill="#fff" font-size="16" opacity=".92">${esc(e.top)}</text>
+  <text x="150" y="${172-(66-big)/3}" text-anchor="middle" fill="#fff" font-size="${big}" font-weight="800" letter-spacing="-1">${e.num}</text>
+  <text x="150" y="198" text-anchor="middle" fill="#fff" font-size="15" opacity=".92">${esc(e.unit)}</text>
+  ${e.sub?`<text x="150" y="219" text-anchor="middle" fill="#fff" font-size="12" opacity=".75">${esc(e.sub)}</text>`:''}</svg>`;
+  return s;
+}
+
+/* ---------- render ---------- */
+const app=document.getElementById('app');
+function render(dir){
+  buildDM();EVS=S.timers.map(evalTimer);
+  if(cur>=S.timers.length)cur=Math.max(0,S.timers.length-1);
+  const tm=S.timers[cur],e=EVS[cur];
+  const dots=EVS.map((x,i)=>`<button class="dot ${i===cur?'on':''}" style="background:${x.color}" data-go="${i}" aria-label="${esc(S.timers[i].name)}"></button>`).join('')+`<button class="dot add" data-act="newtimer" aria-label="Новый таймер">+</button>`;
+  let main;
+  if(!tm){main=`<div class="empty"><div class="ph"><button class="btn" data-act="newtimer">+ Добавить таймер</button></div>Таймер считает дни в стране или зоне за скользящий период — например, 90 дней из 180 в Шенгене.</div>`}
+  else{
+    const chips=Object.entries(e.bd||{}).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([c,n])=>`<span class="chip" title="${esc(cname(c))}"><i style="background:${ccolor(c)}"></i>${c} ${n}</span>`).join('');
+    main=`<section class="stage ${dir?'slide-'+dir:''}" id="stage">
+      <div class="corner" style="color:${e.color}">${esc(tm.label)}</div>
+      ${e.status==='warn'||e.status==='over'?`<div class="alarm" style="color:${e.color}" title="Внимание">${I.warn}</div>`:''}
+      <div class="dialwrap">${dialSVG(e)}</div></section>
+      <div class="tname">${esc(tm.name)}</div><div class="trule">${esc(ruleText(tm))}</div>
+      ${e.forecast?`<div class="forecast" style="--c:${e.color}">${e.forecast}</div>`:''}
+      ${chips?`<div class="chips">${chips}</div>`:''}`;
+  }
+  app.innerHTML=`<header class="top"><button class="iconbtn" data-act="timers" aria-label="Все таймеры">${I.menu}</button><div class="dots">${dots}</div><button class="iconbtn" data-act="settings" aria-label="Настройки">${I.gear}</button></header>
+  ${main}
+  <section class="timeline"><div class="tlhead"><button class="iconbtn sm" data-zoom="out" aria-label="Отдалить">${I.zout}</button><button class="iconbtn sm" data-zoom="in" aria-label="Приблизить">${I.zin}</button><button class="iconbtn sm" data-zoom="now" aria-label="К сегодняшнему дню">${I.now}</button></div><div class="tlwrap" id="tl"></div></section>
+  <nav class="bottom"><button data-act="info">${I.info}Правила</button><button data-act="trips">${I.list}Поездки</button><button data-act="edit">${I.pen}Таймер</button><button data-act="addtrip">${I.plus}Поездка</button></nav>`;
+  bindStage();bindTimeline();drawTL();
+}
+function go(i,dir){if(i<0||i>=S.timers.length||i===cur)return;cur=i;render(dir)}
+
+function bindStage(){
+  const st=document.getElementById('stage');if(!st)return;const w=st.querySelector('.dialwrap');let sx=null,dx=0;
+  st.onpointerdown=ev=>{sx=ev.clientX;dx=0;st.setPointerCapture(ev.pointerId);w.style.transition='none'};
+  st.onpointermove=ev=>{if(sx==null)return;dx=ev.clientX-sx;w.style.transform=`translateX(${dx*.6}px) rotate(${dx*.03}deg)`};
+  const up=()=>{if(sx==null)return;sx=null;w.style.transition='';w.style.transform='';if(dx<-50)go(cur+1,'l');else if(dx>50)go(cur-1,'r')};
+  st.onpointerup=up;st.onpointercancel=up;
+}
+
+/* ---------- timeline ---------- */
+const TL={ppd:null,end:null};
+function tlW(){const el=document.getElementById('tl');return el?el.clientWidth||360:360}
+function tlReset(){const W=tlW();TL.ppd=W/240;TL.end=DM.today+240*.1}
+function drawTL(){
+  const el=document.getElementById('tl');if(!el)return;
+  const W=el.clientWidth||360,H=124;if(!TL.ppd)tlReset();
+  const ppd=TL.ppd,d1=TL.end,d0=d1-W/ppd,X=d=>(d-d0)*ppd,BY=62,BH=16;
+  let s='',win='';const e=EVS[cur];
+  if(e&&e.win){const x0=X(e.win[0]),x1=X(e.win[1]+1);
+    s+=`<rect x="${x0}" y="${BY-6}" width="${Math.max(2,x1-x0)}" height="${BH+12}" rx="5" fill="${e.color}" opacity=".16"/>`;
+    win=`<rect x="${x0}" y="${BY-6}" width="${Math.max(2,x1-x0)}" height="${BH+12}" rx="5" fill="none" stroke="${e.color}" stroke-width="2"/>`}
+  s+=`<rect x="0" y="${BY}" width="${W}" height="${BH}" fill="#f0f1f5"/>`;
+  const a=Math.max(Math.floor(d0),DM.base),b=Math.min(Math.ceil(d1),DM.base+DM.len-1),runs=[];let key=null,rs=0,info=null;
+  for(let d=a;d<=b+1;d++){let k=null,inf=null;
+    if(d<=b){const i=d-DM.base,c=DM.codes[i];if(c){const tid=DM.trip[i],code=tid?DM.byId[tid].country:c[0];k=(tid||'h')+code;inf={code,tid,home:!!DM.home[i]}}}
+    if(k!==key){if(key)runs.push(Object.assign({s:rs,e:d-1},info));key=k;rs=d;info=inf}}
+  let labels='';
+  for(const r of runs){const x=X(r.s),w=(r.e-r.s+1)*ppd,col=ccolor(r.code);
+    s+=`<rect x="${x}" y="${BY}" width="${w+.6}" height="${BH}" fill="${col}" ${r.home?'opacity=".42"':''} ${r.tid?`data-trip="${r.tid}" style="cursor:pointer"`:''}/>`;
+    if(r.tid&&w>=18){const tr=DM.byId[r.tid];labels+=`<text class="tll" transform="translate(${x+Math.min(w/2,10)},${BY-9}) rotate(-35)">${esc(r.code+(tr.place?' · '+tr.place:''))}</text>`}
+    else if(r.home&&w>=44)labels+=`<text x="${x+w/2}" y="${BY+12}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">${r.code}</text>`}
+  if(e&&e.kind==='doc'&&e.exp){const x=X(e.exp);s+=`<line x1="${x}" x2="${x}" y1="${BY-12}" y2="${BY+BH+8}" stroke="${e.color}" stroke-width="2.5"/><text class="tll" x="${x+4}" y="${BY-14}" fill="${e.color}" style="fill:${e.color};font-weight:700">срок</text>`}
+  // ticks
+  const pxM=ppd*30.4,ty=BY+BH;let ticks='';
+  let[y,m]=ymd(Math.floor(d0));
+  for(;;){const ds=dayOf(y,m,1);if(ds>d1)break;const x=X(ds);
+    if(m===0)ticks+=`<line x1="${x}" x2="${x}" y1="${ty}" y2="${ty+12}" stroke="#9aa0b2" stroke-width="1.4"/><text class="tly" x="${x+3}" y="${ty+38}">${y}</text>`;
+    else if(pxM>=7)ticks+=`<line x1="${x}" x2="${x}" y1="${ty}" y2="${ty+6}" stroke="#c4c8d4"/>`;
+    if(ppd<16&&pxM>=34)ticks+=`<text class="tlt" x="${x+pxM/2}" y="${ty+20}" text-anchor="middle">${MSHORT[m]}</text>`;
+    if(ppd>=16&&m!==0)ticks+=`<text class="tlt" x="${x+3}" y="${ty+38}">${monthName(y,m,{month:'long'})}</text>`;
+    m++;if(m>11){m=0;y++}}
+  if(ppd>=7){for(let d=Math.floor(d0);d<=d1;d++){const x=X(d);ticks+=`<line x1="${x}" x2="${x}" y1="${ty}" y2="${ty+3}" stroke="#d5d8e2"/>`;if(ppd>=16)ticks+=`<text class="tlt" x="${x+ppd/2}" y="${ty+20}" text-anchor="middle">${ymd(d)[2]}</text>`}}
+  const y0=ymd(Math.floor(d0))[0],nj=X(dayOf(y0+1,0,1));if(nj>48)ticks+=`<text class="tly" x="3" y="${ty+38}">${y0}</text>`;
+  const xt=X(DM.today+.5);
+  s+=win+ticks+labels+`<line x1="${xt}" x2="${xt}" y1="${BY-4}" y2="${BY+BH+4}" stroke="#1d2333" stroke-width="2"/><circle cx="${xt}" cy="${BY-6}" r="3.5" fill="#1d2333"/>`;
+  el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-label="Линия времени поездок">${s}</svg>`;
+}
+function zoomAt(x,f){const W=tlW(),d0=TL.end-W/TL.ppd,at=d0+x/TL.ppd;TL.ppd=clamp(TL.ppd*f,W/7300,40);TL.end=at+(W-x)/TL.ppd;drawTL()}
+function bindTimeline(){
+  const el=document.getElementById('tl');if(!el)return;const pts=new Map();let moved=0,lastDist=null;
+  el.onpointerdown=ev=>{el.setPointerCapture(ev.pointerId);pts.set(ev.pointerId,{x:ev.clientX});if(pts.size===1)moved=0;lastDist=null};
+  el.onpointermove=ev=>{const p=pts.get(ev.pointerId);if(!p)return;const dx=ev.clientX-p.x;p.x=ev.clientX;
+    if(pts.size===1){moved+=Math.abs(dx);TL.end-=dx/TL.ppd;drawTL()}
+    else if(pts.size===2){const[A,B]=[...pts.values()],dist=Math.abs(A.x-B.x)||1,mid=(A.x+B.x)/2-el.getBoundingClientRect().left;if(lastDist)zoomAt(mid,dist/lastDist);lastDist=dist;moved=99}};
+  const up=ev=>{const was=pts.has(ev.pointerId);pts.delete(ev.pointerId);lastDist=null;
+    if(was&&!pts.size&&moved<5&&ev.type==='pointerup'){const t=document.elementFromPoint(ev.clientX,ev.clientY);const r=t&&t.closest&&t.closest('[data-trip]');if(r)openTripForm(S.trips.find(x=>x.id===r.dataset.trip))}};
+  el.onpointerup=up;el.onpointercancel=up;
+  el.onwheel=ev=>{ev.preventDefault();if(Math.abs(ev.deltaX)>Math.abs(ev.deltaY)){TL.end+=ev.deltaX/TL.ppd;drawTL()}else zoomAt(ev.clientX-el.getBoundingClientRect().left,Math.exp(-ev.deltaY*.0018))};
+}
+
+/* ---------- sheets ---------- */
+function sheet(html,mount,opts={}){
+  closeSheet();const ov=document.createElement('div');ov.className='ov';
+  ov.innerHTML=`<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  if(!opts.locked){let down=false;ov.addEventListener('pointerdown',e=>{down=e.target===ov});ov.addEventListener('click',e=>{if(e.target===ov&&down)closeSheet()})}
+  document.body.appendChild(ov);SH=ov;const sh=ov.querySelector('.sheet');
+  sh.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheet);
+  mount&&mount(sh);return sh;
+}
+function closeSheet(){if(SH){SH.remove();SH=null}}
+const head=t=>`<h2>${t}<button class="iconbtn sm" data-close aria-label="Закрыть">${I.x}</button></h2>`;
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+const q=(r,s)=>r.querySelector(s);
+
+/* trips */
+function tripDur(tr){const t=DM.today,a=toDay(tr.arrive);if(!tr.depart)return a>t?'с '+fmtS(a):`сейчас там · ${dd(t-a+1)}`;const b=toDay(tr.depart);return dd(b-a+1)+(a>t?' · план':'')}
+function openTrips(mode='list'){
+  const trips=[...S.trips].sort((a,b)=>b.arrive.localeCompare(a.arrive));
+  let body='';
+  if(mode==='list'){
+    let yr=null;
+    body=trips.map(tr=>{const y=tr.arrive.slice(0,4);const h=y!==yr?`<div class="yr">${y}</div>`:'';yr=y;
+      const a=toDay(tr.arrive);
+      return h+`<button class="item" data-trip="${tr.id}"><i style="background:${ccolor(tr.country)}"></i><span class="t"><b>${esc(cname(tr.country))}</b>${tr.place?' · '+esc(tr.place):''}<small>${fmtS(a)} — ${tr.depart?fmtS(toDay(tr.depart)):'…'}</small>${tr.note?`<em>${esc(tr.note)}</em>`:''}</span><span class="r">${tripDur(tr)}</span></button>`}).join('')||'<p class="hint">Поездок пока нет.</p>';
+    body=`<div class="list">${body}</div>`;
+  }else{
+    if(!CAL){const[y,m]=ymd(DM.today);CAL={y,m}}
+    const{y,m}=CAL,first=dayOf(y,m,1),off=(new Date(first*DAY).getUTCDay()+6)%7,n=dim(y,m);
+    let g=['пн','вт','ср','чт','пт','сб','вс'].map(w=>`<div class="wd">${w}</div>`).join('')+'<div></div>'.repeat(off);
+    for(let k=0;k<n;k++){const d=first+k,i=d-DM.base,c=(i>=0&&i<DM.len&&DM.codes[i])||[];
+      g+=`<button class="cd ${d===DM.today?'today':''}" data-day="${d}"><span>${k+1}</span>${c.map(x=>`<b style="background:${ccolor(x)}${DM.home[i]?';opacity:.55':''}">${x}</b>`).join('')}</button>`}
+    body=`<div class="calhead"><button class="iconbtn sm" data-cal="-1" aria-label="Предыдущий месяц">${I.left}</button>${monthName(y,m,{month:'long',year:'numeric'})}<button class="iconbtn sm" data-cal="1" aria-label="Следующий месяц">${I.right}</button></div><div class="cal">${g}</div><p class="hint">Нажмите на день, чтобы открыть поездку или добавить новую. Бледные — дни дома (без поездок).</p>`;
+  }
+  const home=S.home&&S.home.country?`Дни без поездок: <b>${esc(cname(S.home.country))}</b> с ${fmt(toDay(S.home.since))}`:'Страна проживания не указана — дни без поездок не считаются';
+  sheet(`${head('Поездки')}<div class="seg"><button data-mode="list" class="${mode==='list'?'on':''}">Список</button><button data-mode="cal" class="${mode==='cal'?'on':''}">Календарь</button></div>
+    <div class="homebox"><span>${home}</span><button class="linkbtn" data-act="settings">Изменить</button></div>${body}
+    <div class="actions"><button class="btn" data-new>+ Добавить поездку</button></div>`,sh=>{
+    sh.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>openTrips(b.dataset.mode));
+    sh.querySelectorAll('.item[data-trip]').forEach(b=>b.onclick=()=>openTripForm(S.trips.find(x=>x.id===b.dataset.trip),null,mode));
+    sh.querySelectorAll('[data-cal]').forEach(b=>b.onclick=()=>{CAL.m+=+b.dataset.cal;if(CAL.m<0){CAL.m=11;CAL.y--}if(CAL.m>11){CAL.m=0;CAL.y++}openTrips('cal')});
+    sh.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{const d=+b.dataset.day,i=d-DM.base,tid=DM.trip[i];if(tid)openTripForm(DM.byId[tid],null,'cal');else openTripForm(null,{arrive:fromDay(d)},'cal')});
+    q(sh,'[data-new]').onclick=()=>openTripForm(null,null,mode);
+  });
+}
+function countryOptions(){const dl=document.getElementById('countries');if(!dl.childElementCount)dl.innerHTML=CODES.map(c=>[cname(c),c]).sort((a,b)=>a[0].localeCompare(b[0],'ru')).map(([n,c])=>`<option value="${esc(n)} (${c})">`).join('')}
+function recentCountries(){const seen=[];for(const tr of [...S.trips].sort((a,b)=>b.arrive.localeCompare(a.arrive)))if(!seen.includes(tr.country))seen.push(tr.country);return seen.slice(0,6)}
+function openTripForm(trip,preset,back){
+  countryOptions();const isNew=!trip;const t=trip||Object.assign({id:uid(),country:'',place:'',arrive:fromDay(todayDay()),depart:'',note:''},preset||{});
+  const rec=recentCountries();
+  sheet(`${head(isNew?'Новая поездка':'Поездка')}
+    <label class="field"><span>Страна</span><input id="f-c" list="countries" value="${esc(cval(t.country))}" placeholder="Начните вводить…" autocomplete="off"></label>
+    ${rec.length?`<div class="chips" style="justify-content:flex-start;margin:-4px 0 12px">${rec.map(c=>`<button class="chip" data-c="${c}"><i style="background:${ccolor(c)}"></i>${esc(cname(c))}</button>`).join('')}</div>`:''}
+    <label class="field"><span>Город / место (необязательно)</span><input id="f-p" value="${esc(t.place)}" placeholder="Например, Торонто"></label>
+    <div class="row"><label class="field"><span>Въезд</span><input id="f-a" type="date" value="${t.arrive}"></label><label class="field"><span>Выезд</span><input id="f-d" type="date" value="${t.depart}" ${t.depart?'':'disabled'}></label></div>
+    <label class="check"><input id="f-now" type="checkbox" ${t.depart?'':'checked'}> Ещё там (дата выезда неизвестна)</label>
+    <label class="field"><span>Комментарий: рейс, штамп, цель поездки…</span><textarea id="f-n">${esc(t.note)}</textarea></label>
+    <div class="err" id="f-err"></div>
+    <div class="actions">${isNew?'':'<button class="btn danger" data-del>Удалить</button>'}<button class="btn" data-save>Сохранить</button></div>`,sh=>{
+    const now=q(sh,'#f-now'),dep=q(sh,'#f-d');
+    now.onchange=()=>{dep.disabled=now.checked;if(!now.checked&&!dep.value)dep.value=q(sh,'#f-a').value};
+    sh.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>q(sh,'#f-c').value=cval(b.dataset.c));
+    if(isNew)setTimeout(()=>q(sh,'#f-c').focus(),50);
+    q(sh,'[data-save]').onclick=()=>{
+      const c=parseCountry(q(sh,'#f-c').value),a=q(sh,'#f-a').value,d=now.checked?'':dep.value,err=q(sh,'#f-err');
+      if(!c)return err.textContent='Выберите страну из списка';
+      if(!a)return err.textContent='Укажите дату въезда';
+      if(!now.checked&&!d)return err.textContent='Укажите дату выезда или отметьте «Ещё там»';
+      if(d&&d<a)return err.textContent='Выезд раньше въезда';
+      Object.assign(t,{country:c,place:q(sh,'#f-p').value.trim(),arrive:a,depart:d,note:q(sh,'#f-n').value.trim()});
+      if(isNew)S.trips.push(t);save();render();back?openTrips(back):closeSheet();toast(isNew?'Поездка добавлена':'Сохранено');
+    };
+    const del=q(sh,'[data-del]');if(del)del.onclick=()=>{if(!confirm('Удалить эту поездку?'))return;S.trips=S.trips.filter(x=>x.id!==t.id);save();render();back?openTrips(back):closeSheet();toast('Поездка удалена')};
+  });
+}
+
+/* timers */
+function openTimerForm(tm,presetKey){
+  countryOptions();const isNew=!tm;presetKey=presetKey||'schengen';
+  const d=tm?structuredClone(tm):Object.assign({id:uid()},structuredClone(PRESETS[presetKey].v));
+  d.countries=d.countries||[];
+  const unitSel=(id,v)=>`<select id="${id}" class="narrow">${['d','m','y'].map(u=>`<option value="${u}" ${v===u?'selected':''}>${{d:'дней',m:'месяцев',y:'лет'}[u]}</option>`).join('')}</select>`;
+  const sh=sheet(`${head(isNew?'Новый таймер':'Таймер')}
+    ${isNew?`<label class="field"><span>Шаблон</span><select id="t-pre">${Object.entries(PRESETS).map(([k,p])=>`<option value="${k}" ${k===presetKey?'selected':''}>${p.t}</option>`).join('')}</select></label>`:''}
+    <div class="row"><label class="field"><span>Название</span><input id="t-name" value="${esc(d.name)}" placeholder="Например, Канада"></label><label class="field narrow"><span>Метка</span><input id="t-label" value="${esc(d.label)}" maxlength="4" placeholder="CA"></label></div>
+    <div class="seg" id="t-kind">${[['max','Не больше'],['min','Не меньше'],['doc','Документ']].map(([k,l])=>`<button data-k="${k}" class="${d.kind===k?'on':''}">${l}</button>`).join('')}</div>
+    <p class="hint" id="t-khint"></p>
+    <div class="kind" data-for="max min">
+      <label class="field"><span>Страны, которые считаем</span><div class="chips" id="t-cs" style="justify-content:flex-start;margin:0 0 6px"></div>
+        <div class="row"><input id="t-cin" list="countries" placeholder="Добавить страну…" autocomplete="off"><button class="btn ghost" id="t-sch" style="flex:0 0 auto">+ Шенген</button></div></label>
+      <label class="check"><input type="checkbox" id="t-out" ${d.outside?'checked':''}> Считать дни <b>вне</b> этих стран</label>
+      <div class="row"><label class="field"><span id="t-tl">Лимит</span><input id="t-t" type="number" min="1" value="${d.target}"></label><label class="field narrow"><span>&nbsp;</span>${unitSel('t-tu',d.targetUnit)}</label></div>
+      <div class="row"><label class="field"><span>За период</span><input id="t-p" type="number" min="1" value="${d.period}"></label><label class="field narrow"><span>&nbsp;</span>${unitSel('t-pu',d.periodUnit)}</label></div>
+      <label class="field"><span>Считать период назад от даты (пусто — от сегодня)</span><input id="t-from" type="date" value="${d.fromDate||''}"></label>
+      <label class="field kind" data-for="max"><span>Предупреждать, когда до лимита осталось дней</span><input id="t-al" type="number" min="0" value="${d.alertDays??14}"></label>
+    </div>
+    <div class="kind" data-for="doc">
+      <div class="row"><label class="field"><span>Дата выдачи (необязательно)</span><input id="t-iss" type="date" value="${d.issued||''}"></label><label class="field"><span>Действует до</span><input id="t-exp" type="date" value="${d.expiry||''}"></label></div>
+      <label class="field"><span>Напомнить за дней</span><input id="t-rem" type="number" min="0" value="${d.remindDays??180}"></label>
+    </div>
+    <div class="err" id="t-err"></div>
+    <div class="actions">${isNew?'':'<button class="btn danger" data-del>Удалить</button>'}<button class="btn" data-save>Сохранить</button></div>`);
+  const HINT={max:'Ограничение: сколько дней <b>можно</b> пробыть. Синий — всё в порядке, красный — лимит близко.',min:'Цель: сколько дней <b>нужно</b> пробыть — для гражданства или сохранения статуса.',doc:'Срок действия паспорта, визы, страховки. Напомнит заранее.'};
+  const showKind=()=>{sh.querySelectorAll('.kind').forEach(x=>x.style.display=x.dataset.for.split(' ').includes(d.kind)?'block':'none');q(sh,'#t-khint').innerHTML=HINT[d.kind];const tl=q(sh,'#t-tl');if(tl)tl.textContent=d.kind==='min'?'Нужно набрать':'Лимит'};
+  const drawCs=()=>{const cs=d.countries,box=q(sh,'#t-cs');const hasS=SCHENGEN.every(x=>cs.includes(x));
+    let h=hasS?`<button class="chip x" data-rm="S"><i style="background:#3aa365"></i>Шенген · ${SCHENGEN.length} стран</button>`:'';
+    h+=cs.filter(c=>!(hasS&&SCHENGEN.includes(c))).map(c=>`<button class="chip x" data-rm="${c}"><i style="background:${ccolor(c)}"></i>${esc(cname(c))}</button>`).join('');
+    box.innerHTML=h||'<span class="hint">Пока ни одной</span>';
+    box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=e=>{e.preventDefault();const r=b.dataset.rm;d.countries=r==='S'?cs.filter(c=>!SCHENGEN.includes(c)):cs.filter(c=>c!==r);drawCs()})};
+  showKind();drawCs();
+  q(sh,'#t-kind').querySelectorAll('button').forEach(b=>b.onclick=()=>{d.kind=b.dataset.k;q(sh,'#t-kind').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));showKind()});
+  const pre=q(sh,'#t-pre');if(pre)pre.onchange=()=>openTimerForm(null,pre.value);
+  const cin=q(sh,'#t-cin');const addC=()=>{const c=parseCountry(cin.value);if(c&&!d.countries.includes(c)){d.countries.push(c);drawCs()}if(c)cin.value=''};
+  cin.onchange=addC;cin.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addC()}};
+  q(sh,'#t-sch').onclick=e=>{e.preventDefault();for(const c of SCHENGEN)if(!d.countries.includes(c))d.countries.push(c);drawCs()};
+  q(sh,'[data-save]').onclick=()=>{
+    const err=q(sh,'#t-err'),v=id=>q(sh,id).value;
+    d.name=v('#t-name').trim();d.label=(v('#t-label').trim()||d.name.slice(0,2)).toUpperCase();
+    if(!d.name)return err.textContent='Введите название';
+    if(d.kind==='doc'){d.issued=v('#t-iss');d.expiry=v('#t-exp');d.remindDays=+v('#t-rem')||0;if(!d.expiry)return err.textContent='Укажите, до какой даты действует документ'}
+    else{addC();d.outside=q(sh,'#t-out').checked;d.target=+v('#t-t');d.targetUnit=v('#t-tu');d.period=+v('#t-p');d.periodUnit=v('#t-pu');d.fromDate=v('#t-from');d.alertDays=+v('#t-al')||0;
+      if(!d.countries.length)return err.textContent='Добавьте хотя бы одну страну';
+      if(!(d.target>0)||!(d.period>0))return err.textContent='Лимит и период должны быть больше нуля'}
+    if(isNew){S.timers.push(d);cur=S.timers.length-1}else S.timers[S.timers.findIndex(x=>x.id===d.id)]=d;
+    save();closeSheet();render();toast('Таймер сохранён');
+  };
+  const del=q(sh,'[data-del]');if(del)del.onclick=()=>{if(!confirm(`Удалить таймер «${d.name}»? Поездки останутся.`))return;S.timers=S.timers.filter(x=>x.id!==d.id);save();closeSheet();render()};
+}
+function openTimers(){
+  sheet(`${head('Таймеры')}<div class="list">${S.timers.map((tm,i)=>{const e=EVS[i];return`<div class="tmrow"><button class="item" data-go="${i}"><i style="background:${e.color}"></i><span class="t"><b>${esc(tm.label)}</b> · ${esc(tm.name)}<small>${esc(ruleText(tm))}</small></span><span class="r">${esc(e.short)}</span></button>
+    <button class="iconbtn sm" data-mv="${i}:-1" ${i===0?'disabled style="opacity:.25"':''} aria-label="Выше">${I.up}</button><button class="iconbtn sm" data-mv="${i}:1" ${i===S.timers.length-1?'disabled style="opacity:.25"':''} aria-label="Ниже">${I.down}</button></div>`}).join('')||'<p class="hint">Таймеров пока нет.</p>'}</div>
+    <div class="actions"><button class="btn" data-act="newtimer">+ Новый таймер</button></div>`,sh=>{
+    sh.querySelectorAll('.item[data-go]').forEach(b=>b.onclick=()=>{closeSheet();const i=+b.dataset.go;go(i,i>cur?'l':'r')});
+    sh.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const[i,dir]=b.dataset.mv.split(':').map(Number),j=i+dir;const a=S.timers;[a[i],a[j]]=[a[j],a[i]];if(cur===i)cur=j;else if(cur===j)cur=i;save();render();openTimers()});
+  });
+}
+
+/* settings */
+function openSettings(){
+  countryOptions();const h=S.home||{};
+  sheet(`${head('Настройки')}
+    <h3 style="margin-top:4px">Страна проживания</h3><p class="hint">Дни, на которые не записано поездок, будут считаться проведёнными здесь. Так не нужно вносить «поездки домой» — только выезды.</p>
+    <div class="row"><label class="field"><span>Страна</span><input id="s-c" list="countries" value="${esc(cval(h.country))}" placeholder="Не указана" autocomplete="off"></label><label class="field"><span>Живу там с</span><input id="s-d" type="date" value="${h.since||''}"></label></div>
+    <div class="err" id="s-err"></div><button class="btn block" data-savehome>Сохранить</button>
+    <hr><h3>Приложение на телефоне</h3>${installHTML()}
+    <hr><h3>Данные</h3><p class="hint">Всё хранится только в этом браузере, на этом устройстве. Сохраните файл, чтобы сделать резервную копию, переслать по почте или перенести на другое устройство.</p>
+    <div class="actions" style="margin-top:8px"><button class="btn ghost" data-exp>Сохранить в файл</button><label class="btn ghost">Загрузить из файла<input type="file" accept=".json,application/json" hidden id="s-imp"></label></div>
+    <div class="actions"><button class="btn ghost" data-demo>Показать пример</button><button class="btn danger" data-wipe>Удалить всё</button></div>`,sh=>{
+    q(sh,'[data-savehome]').onclick=()=>{const raw=q(sh,'#s-c').value.trim(),c=parseCountry(raw),d=q(sh,'#s-d').value,err=q(sh,'#s-err');
+      if(!raw){S.home=null}else{if(!c)return err.textContent='Выберите страну из списка';if(!d)return err.textContent='Укажите, с какой даты';S.home={country:c,since:d}}
+      save();render();closeSheet();toast('Сохранено')};
+    const ib=q(sh,'[data-install]');if(ib)ib.onclick=async()=>{const p=INSTALL;INSTALL=null;p.prompt();const r=await p.userChoice;closeSheet();if(r.outcome==='accepted')toast('Приложение установлено')};
+    q(sh,'[data-exp]').onclick=exportData;
+    q(sh,'#s-imp').onchange=ev=>{const f=ev.target.files[0];if(!f)return;f.text().then(txt=>{const o=JSON.parse(txt);if(!o||!Array.isArray(o.trips)||!Array.isArray(o.timers))throw 0;
+      if(!confirm(`Заменить текущие данные? В файле: поездок — ${o.trips.length}, таймеров — ${o.timers.length}.`))return;S=o;cur=0;save();closeSheet();render();toast('Данные загружены')}).catch(()=>alert('Не удалось прочитать файл — это не файл Residency Timer.'))};
+    q(sh,'[data-demo]').onclick=()=>{if(!confirm('Заменить текущие данные примером?'))return;S=demoState();cur=0;save();closeSheet();TL.ppd=null;render()};
+    q(sh,'[data-wipe]').onclick=()=>{if(!confirm('Удалить все поездки и таймеры? Это нельзя отменить — сначала можно сохранить файл.'))return;S=emptyState();cur=0;save();closeSheet();render()};
+  });
+}
+async function exportData(){
+  const name=`residency-timer-${fromDay(todayDay())}.json`,blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare){const file=new File([blob],name,{type:'application/json'});if(navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Residency Timer'});return}catch(e){if(e.name==='AbortError')return}}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);toast('Файл сохранён');
+}
+
+/* info */
+function openInfo(){
+  const sw=c=>`<span class="sw" style="background:${c}"></span>`;
+  sheet(`${head('Как это работает')}
+    <p>Каждый таймер — отдельная страна, зона или документ. Листайте круг влево-вправо или нажимайте на точки сверху.</p>
+    <p><b>Число в центре</b> — сколько дней набралось за период. <b>Над ним</b> — сколько осталось до лимита или цели. <b>Риска сверху</b> — сам лимит, белая дуга — насколько вы к нему подошли.</p>
+    <p><b>Линия времени</b> внизу: цветные отрезки — поездки, бледные — дни дома. Цветная рамка — период, который считает текущий таймер. Тяните пальцем, приближайте колёсиком, щипком или кнопками. Нажмите на поездку, чтобы исправить её.</p>
+    <h3>Цвет — это статус</h3><div class="legend">
+      ${sw(COL.max.ok)}<span>Ограничение, всё в порядке</span>${sw(COL.max.warn)}<span>Лимит или срок близко</span>${sw(COL.max.over)}<span>Превышено / истёк</span>
+      ${sw(COL.min.prog)}<span>Цель: набираем дни</span>${sw(COL.min.done)}<span>Цель достигнута</span>${sw(COL.doc.ok)}<span>Документ, срок в порядке</span></div>
+    <h3>Как считаются дни</h3><p>День въезда и день выезда считаются полностью — и для страны, куда приехали, и для страны, откуда уехали. Так считают и Шенген, и Канада.</p>
+    <h3>Справка по правилам</h3>
+    <p><b>Шенген.</b> Не больше 90 дней в любые 180 дней, по всей зоне вместе (29 стран, включая Болгарию и Румынию). Период «скользит»: каждый день смотрим на 180 дней назад.</p>
+    <p><b>Канада — гражданство.</b> 1095 дней физического присутствия за 5 лет до подачи. Дни до получения PR могут засчитываться по половине (не больше 365) — таймер их пока не учитывает.</p>
+    <p><b>Канада — статус PR.</b> 730 дней в Канаде за последние 5 лет.</p>
+    <p><b>Налоговое резидентство.</b> Во многих странах — 183 дня, но где-то за календарный год, а где-то за скользящие 12 месяцев. Для календарного года укажите дату «31 декабря» в поле «Считать период назад от даты».</p>
+    <p class="hint">Правила меняются, а посольства разных стран иногда толкуют их по-своему. Таймер помогает не потерять счёт, но решения стоит сверять с официальными источниками.</p>`);
+}
+
+/* welcome */
+function openWelcome(){
+  sheet(`<h2>Residency Timer</h2><p>Следит, сколько дней вы провели в стране или зоне, — чтобы не превысить срок визы, набрать дни для гражданства и не пропустить окончание паспорта.</p>
+    <p class="hint">Данные хранятся только в этом браузере.</p>
+    <div class="actions" style="flex-direction:column"><button class="btn" data-demo>Посмотреть на примере</button><button class="btn ghost" data-empty>Начать с чистого листа</button></div>`,sh=>{
+    q(sh,'[data-demo]').onclick=()=>{S=demoState();save();closeSheet();render()};
+    q(sh,'[data-empty]').onclick=()=>{S=emptyState();save();closeSheet();render();openSettings()};
+  },{locked:true});
+}
+
+/* ---------- global events ---------- */
+document.addEventListener('click',ev=>{
+  const z=ev.target.closest('[data-zoom]');if(z){const W=tlW();if(z.dataset.zoom==='now'){tlReset();drawTL()}else zoomAt(W*.85,z.dataset.zoom==='in'?1.6:1/1.6);return}
+  const g=ev.target.closest('header [data-go]');if(g){const i=+g.dataset.go;go(i,i>cur?'l':'r');return}
+  const a=ev.target.closest('[data-act]');if(!a)return;
+  ({timers:openTimers,settings:openSettings,info:openInfo,trips:()=>openTrips('list'),addtrip:()=>openTripForm(null),
+    newtimer:()=>openTimerForm(null),edit:()=>S.timers[cur]?openTimerForm(S.timers[cur]):openTimerForm(null)})[a.dataset.act]?.();
+});
+document.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape'&&SH&&!SH.querySelector('[data-empty]'))return closeSheet();
+  if(SH||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+  if(ev.key==='ArrowRight')go(cur+1,'l');if(ev.key==='ArrowLeft')go(cur-1,'r');
+});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(drawTL,100)});
+
+/* ---------- установка на телефон (PWA) ---------- */
+let INSTALL=null;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();INSTALL=e});
+addEventListener('appinstalled',()=>{INSTALL=null});
+function installHTML(){
+  if(isStandalone())return'<div class="installbox">Приложение установлено и работает без интернета ✓</div>';
+  if(INSTALL)return'<p class="hint">Иконка появится на главном экране, приложение будет открываться без браузера и работать без интернета.</p><button class="btn block" data-install>Установить приложение</button>';
+  if(location.protocol==='file:')return'<div class="installbox">Сейчас файл открыт прямо с диска. Чтобы установить приложение на телефон, его нужно выложить на сайт с адресом https://.</div>';
+  if(isIOS())return'<div class="installbox">Чтобы поставить иконку на экран iPhone:<ol><li>Откройте эту страницу в <b>Safari</b></li><li>Нажмите «Поделиться» (квадрат со стрелкой)</li><li>Выберите «На экран „Домой“»</li></ol></div><p class="hint">Важно: у установленного приложения на iPhone свои данные, отдельно от Safari. Если уже вносили поездки в Safari — перенесите их через «Сохранить в файл».</p>';
+  return'<div class="installbox">Откройте меню браузера (⋮) и выберите «Установить приложение» или «Добавить на главный экран».</div>';
+}
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+// просим браузер не стирать данные при нехватке места
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{});
+
+if(!S||!Array.isArray(S.trips)){S=emptyState();render();openWelcome()}else render();
+</script>
+</body>
+</html>
