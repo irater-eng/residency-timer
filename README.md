@@ -1,6 +1,6 @@
 # Residency Timer
 
-**Открыть приложение:** https://residency-timer.vercel.app
+**Автор:** Irina Terentieva · **Открыть приложение:** https://residency-timer.vercel.app
 
 Считает дни в странах и зонах: визы (например, Шенген 90/180), дни для гражданства или статуса PR, сроки паспортов и виз.
 
@@ -32,4 +32,8 @@ python -m http.server 8765
 
 ## Лицензия
 
-[MIT](LICENSE)
+[MIT](LICENSE) © 2026 Irina Terentieva
+
+Приложение можно свободно дорабатывать, менять, использовать в своих проектах и распространять — в том числе в коммерческих целях. Единственное условие: сохранить указание автора — **Irina Terentieva** — и текст лицензии во всех копиях и производных версиях.
+
+*You are free to use, modify and distribute this app, including commercially. Please keep the author credit — **Irina Terentieva** — and the license text in all copies and derived versions.*
