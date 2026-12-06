@@ -1,6 +1,6 @@
 {
-  "name": "Residency Timer",
-  "short_name": "Resident",
+  "name": "Staydial — счётчик дней в странах",
+  "short_name": "Staydial",
   "description": "Считает дни в странах и зонах: визы, гражданство, сроки документов.",
   "lang": "ru",
   "start_url": "./",

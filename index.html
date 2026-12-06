@@ -7,12 +7,12 @@
 <meta name="description" content="Считает дни в странах и зонах: визы, гражданство, сроки документов.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Resident">
+<meta name="apple-mobile-web-app-title" content="Staydial">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>Residency Timer</title>
+<title>Staydial</title>
 <style>
 :root{--ink:#1d2333;--muted:#7a8094;--line:#eceef3;--bg:#f4f5f9;--accent:#4a6bd6;--soft:#f2f3f7}
 *{box-sizing:border-box}
@@ -549,14 +549,14 @@ function openSettings(){
     const ib=q(sh,'[data-install]');if(ib)ib.onclick=async()=>{const p=INSTALL;INSTALL=null;p.prompt();const r=await p.userChoice;closeSheet();if(r.outcome==='accepted')toast('Приложение установлено')};
     q(sh,'[data-exp]').onclick=exportData;
     q(sh,'#s-imp').onchange=ev=>{const f=ev.target.files[0];if(!f)return;f.text().then(txt=>{const o=JSON.parse(txt);if(!o||!Array.isArray(o.trips)||!Array.isArray(o.timers))throw 0;
-      if(!confirm(`Заменить текущие данные? В файле: поездок — ${o.trips.length}, таймеров — ${o.timers.length}.`))return;S=o;cur=0;save();closeSheet();render();toast('Данные загружены')}).catch(()=>alert('Не удалось прочитать файл — это не файл Residency Timer.'))};
+      if(!confirm(`Заменить текущие данные? В файле: поездок — ${o.trips.length}, таймеров — ${o.timers.length}.`))return;S=o;cur=0;save();closeSheet();render();toast('Данные загружены')}).catch(()=>alert('Не удалось прочитать файл — это не файл Staydial.'))};
     q(sh,'[data-demo]').onclick=()=>{if(!confirm('Заменить текущие данные примером?'))return;S=demoState();cur=0;save();closeSheet();TL.ppd=null;render()};
     q(sh,'[data-wipe]').onclick=()=>{if(!confirm('Удалить все поездки и таймеры? Это нельзя отменить — сначала можно сохранить файл.'))return;S=emptyState();cur=0;save();closeSheet();render()};
   });
 }
 async function exportData(){
-  const name=`residency-timer-${fromDay(todayDay())}.json`,blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
-  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare){const file=new File([blob],name,{type:'application/json'});if(navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Residency Timer'});return}catch(e){if(e.name==='AbortError')return}}}
+  const name=`staydial-${fromDay(todayDay())}.json`,blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare){const file=new File([blob],name,{type:'application/json'});if(navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Staydial'});return}catch(e){if(e.name==='AbortError')return}}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);toast('Файл сохранён');
 }
 
@@ -581,7 +581,7 @@ function openInfo(){
 
 /* welcome */
 function openWelcome(){
-  sheet(`<h2>Residency Timer</h2><p>Следит, сколько дней вы провели в стране или зоне, — чтобы не превысить срок визы, набрать дни для гражданства и не пропустить окончание паспорта.</p>
+  sheet(`<h2>Staydial</h2><p>Следит, сколько дней вы провели в стране или зоне, — чтобы не превысить срок визы, набрать дни для гражданства и не пропустить окончание паспорта.</p>
     <p class="hint">Данные хранятся только в этом браузере.</p>
     <div class="actions" style="flex-direction:column"><button class="btn" data-demo>Посмотреть на примере</button><button class="btn ghost" data-empty>Начать с чистого листа</button></div>`,sh=>{
     q(sh,'[data-demo]').onclick=()=>{S=demoState();save();closeSheet();render()};
