@@ -1,4 +1,4 @@
-# Staydial
+# Residency Timer
 
 **Автор:** Irina Terentieva · **Открыть приложение:** https://residency-timer.vercel.app
 
